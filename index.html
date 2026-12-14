@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no">
+    <title>集装箱盲盒</title>
+    <link rel="shortcut icon" href="TemplateData/favicon.ico">
+    <link rel="stylesheet" href="TemplateData/style.css">
+    <style>
+      #hb-tip { position: absolute; left: 0; right: 0; bottom: 12%; text-align: center;
+                color: #cfc7b4; font: 14px/1.6 system-ui, "Microsoft YaHei", sans-serif; }
+    </style>
+  </head>
+  <body>
+    <div id="unity-container" class="unity-desktop">
+      <canvas id="unity-canvas" width=960 height=600 tabindex="-1"></canvas>
+      <div id="unity-loading-bar">
+        <div id="unity-logo"></div>
+        <div id="unity-progress-bar-empty">
+          <div id="unity-progress-bar-full"></div>
+        </div>
+        <div id="hb-tip">正在选择最快线路…</div>
+      </div>
+      <div id="unity-warning"> </div>
+      <div id="unity-footer">
+        <div id="unity-webgl-logo"></div>
+        <div id="unity-fullscreen-button"></div>
+        <div id="unity-build-title">集装箱盲盒</div>
+      </div>
+    </div>
+    <script>
+
+      var container = document.querySelector("#unity-container");
+      var canvas = document.querySelector("#unity-canvas");
+      var loadingBar = document.querySelector("#unity-loading-bar");
+      var progressBarFull = document.querySelector("#unity-progress-bar-full");
+      var fullscreenButton = document.querySelector("#unity-fullscreen-button");
+      var warningBanner = document.querySelector("#unity-warning");
+      var tip = document.querySelector("#hb-tip");
+
+      function unityShowBanner(msg, type) {
+        function updateBannerVisibility() {
+          warningBanner.style.display = warningBanner.children.length ? 'block' : 'none';
+        }
+        var div = document.createElement('div');
+        div.innerHTML = msg;
+        warningBanner.appendChild(div);
+        if (type == 'error') div.style = 'background: red; padding: 10px;';
+        else {
+          if (type == 'warning') div.style = 'background: yellow; padding: 10px;';
+          setTimeout(function() {
+            warningBanner.removeChild(div);
+            updateBannerVisibility();
+          }, 5000);
+        }
+        updateBannerVisibility();
+      }
+
+      // 部署脚本会替换这里的提交号，保证资源与页面版本一致
+      var BUILD_SHA = "e892246e219e0385c3c5a754bc2e629027c47914";
+      var REPO = "HEAVENLY717/container-blindbox";
+      // 多线路：哪个快用哪个，最后兜底同源（GitHub Pages）
+      var BASES = [
+        "https://gcore.jsdelivr.net/gh/" + REPO + "@" + BUILD_SHA + "/Build",
+        "https://fastly.jsdelivr.net/gh/" + REPO + "@" + BUILD_SHA + "/Build",
+        "https://cdn.jsdelivr.net/gh/" + REPO + "@" + BUILD_SHA + "/Build",
+        "Build"
+      ];
+
+      // 用一段 256KB 的分片测速，避免选到"能连但拉不动"的线路
+      function probe(base, cb) {
+        var done = false, t0 = Date.now();
+        function fin(ok) {
+          if (done) return;
+          done = true;
+          cb(ok ? { base: base, ms: Date.now() - t0 } : null);
+        }
+        try {
+          var xhr = new XMLHttpRequest();
+          xhr.open("GET", base + "/BuildWeb.data.unityweb", true);
+          xhr.responseType = "arraybuffer";
+          xhr.setRequestHeader("Range", "bytes=0-262143");
+          xhr.timeout = 7000;
+          xhr.onload = function () {
+            fin((xhr.status === 200 || xhr.status === 206) && xhr.response && xhr.response.byteLength > 100000);
+          };
+          xhr.onerror = xhr.ontimeout = function () { fin(false); };
+          xhr.send();
+        } catch (e) { fin(false); }
+      }
+
+      function pickFastest(cb) {
+        var left = BASES.length, best = null;
+        BASES.forEach(function (b) {
+          probe(b, function (r) {
+            if (r && (!best || r.ms < best.ms)) best = r;
+            if (--left === 0) cb(best ? best.base : BASES[BASES.length - 1]);
+          });
+        });
+      }
+
+      if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+        var meta = document.createElement('meta');
+        meta.name = 'viewport';
+        meta.content = 'width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes';
+        document.getElementsByTagName('head')[0].appendChild(meta);
+        container.className = "unity-mobile";
+        canvas.className = "unity-mobile";
+      } else {
+        // 竖屏自适应：9:16 画布尽量占满窗口
+        canvas.style.width = "min(100vw, 56.25vh)";
+        canvas.style.height = "min(177.78vw, 100vh)";
+      }
+
+      loadingBar.style.display = "block";
+
+      pickFastest(function (base) {
+        tip.textContent = base === "Build" ? "正在下载游戏资源…" : "线路就绪，正在下载…";
+        var config = {
+          dataUrl: base + "/BuildWeb.data.unityweb",
+          frameworkUrl: base + "/BuildWeb.framework.js.unityweb",
+          codeUrl: base + "/BuildWeb.wasm.unityweb",
+          streamingAssetsUrl: "StreamingAssets",
+          companyName: "DefaultCompany",
+          productName: "集装箱盲盒",
+          productVersion: "1.0",
+          showBanner: unityShowBanner,
+        };
+
+        var script = document.createElement("script");
+        script.src = base + "/BuildWeb.loader.js";
+        script.onload = function () {
+          createUnityInstance(canvas, config, function (progress) {
+            progressBarFull.style.width = 100 * progress + "%";
+          }).then(function (unityInstance) {
+            loadingBar.style.display = "none";
+            fullscreenButton.onclick = function () { unityInstance.SetFullscreen(1); };
+          }).catch(function (message) { alert(message); });
+        };
+        script.onerror = function () {
+          tip.textContent = "资源加载失败，请刷新重试";
+        };
+        document.body.appendChild(script);
+      });
+
+    </script>
+  </body>
+</html>
