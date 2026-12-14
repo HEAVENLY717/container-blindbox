@@ -62,9 +62,10 @@
       var REPO = "HEAVENLY717/container-blindbox";
       // 多线路：哪个快用哪个，最后兜底同源（GitHub Pages）
       var BASES = [
+        "https://cdn.jsdmirror.com/gh/" + REPO + "@" + BUILD_SHA + "/Build",
         "https://gcore.jsdelivr.net/gh/" + REPO + "@" + BUILD_SHA + "/Build",
-        "https://fastly.jsdelivr.net/gh/" + REPO + "@" + BUILD_SHA + "/Build",
         "https://cdn.jsdelivr.net/gh/" + REPO + "@" + BUILD_SHA + "/Build",
+        "https://fastly.jsdelivr.net/gh/" + REPO + "@" + BUILD_SHA + "/Build",
         "Build"
       ];
 
@@ -80,10 +81,10 @@
           var xhr = new XMLHttpRequest();
           xhr.open("GET", base + "/BuildWeb.data.unityweb", true);
           xhr.responseType = "arraybuffer";
-          xhr.setRequestHeader("Range", "bytes=0-262143");
+          xhr.setRequestHeader("Range", "bytes=0-98303");
           xhr.timeout = 7000;
           xhr.onload = function () {
-            fin((xhr.status === 200 || xhr.status === 206) && xhr.response && xhr.response.byteLength > 100000);
+            fin((xhr.status === 200 || xhr.status === 206) && xhr.response && xhr.response.byteLength > 40000);
           };
           xhr.onerror = xhr.ontimeout = function () { fin(false); };
           xhr.send();
@@ -116,7 +117,8 @@
       loadingBar.style.display = "block";
 
       pickFastest(function (base) {
-        tip.textContent = base === "Build" ? "正在下载游戏资源…" : "线路就绪，正在下载…";
+        var host = base === "Build" ? "本站" : base.split("/")[2];
+        tip.textContent = "线路 " + host + " · 正在下载资源…";
         var config = {
           dataUrl: base + "/BuildWeb.data.unityweb",
           frameworkUrl: base + "/BuildWeb.framework.js.unityweb",
