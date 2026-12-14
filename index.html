@@ -56,7 +56,8 @@
         updateBannerVisibility();
       }
 
-      var buildUrl = "Build";
+      // 资源走 jsDelivr（国内下载明显快于 github.io），页面本身仍在 GitHub Pages
+      var buildUrl = "https://cdn.jsdelivr.net/gh/HEAVENLY717/container-blindbox@a142baf64b08eb632d9aaefddd9aa59006954ef1/Build";
       var loaderUrl = buildUrl + "/BuildWeb.loader.js";
       var config = {
         dataUrl: buildUrl + "/BuildWeb.data.unityweb",
@@ -103,8 +104,8 @@
       } else {
         // Desktop style: Render the game canvas in a window that can be maximized to fullscreen:
 
-        canvas.style.width = "960px";
-        canvas.style.height = "600px";
+        canvas.style.width = "min(100vw, 56.25vh)";
+        canvas.style.height = "min(177.78vw, 100vh)";
       }
 
       loadingBar.style.display = "block";
